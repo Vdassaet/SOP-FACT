@@ -110,8 +110,8 @@ export default async function InvoiceDetailPage(props: { params: Promise<{ id: s
                 <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: 0, fontWeight: 'bold', textTransform: 'uppercase' }}>Date Issued</p>
                 <p style={{ margin: '0.25rem 0 1rem 0' }}>{new Date(invoice.date).toLocaleDateString()}</p>
                 
-                <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: 0, fontWeight: 'bold', textTransform: 'uppercase' }}>Due Date</p>
-                <p style={{ margin: '0.25rem 0 1rem 0' }}>{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A'}</p>
+                <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: 0, fontWeight: 'bold', textTransform: 'uppercase' }}>Payment Due</p>
+                <p style={{ margin: '0.25rem 0 1rem 0' }}>Within 21 days of project completion.</p>
               </div>
             </div>
           </div>
