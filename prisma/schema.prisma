@@ -162,10 +162,11 @@ model Invoice {
   customer   Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
   estimateId String?
   estimate   Estimate?     @relation(fields: [estimateId], references: [id])
-  date       DateTime      @default(now())
-  dueDate    DateTime?
-  status     String @default("UNPAID")
-  subtotal   Float         @default(0.0)
+  date         DateTime      @default(now())
+  dueDate      DateTime?
+  status       String @default("UNPAID")
+  paymentTerms String?       @default("A 50% deposit is required to confirm the project and begin fabrication. The remaining balance is due within 21 days after project completion, unless otherwise agreed upon in writing.")
+  subtotal     Float         @default(0.0)
   tax        Float         @default(0.0)
   discount   Float         @default(0.0)
   total      Float         @default(0.0)

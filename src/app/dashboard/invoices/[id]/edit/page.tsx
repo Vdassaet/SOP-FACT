@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
+import { DEFAULT_INVOICE_PAYMENT_TERMS } from "@/lib/invoice-defaults";
+import PaymentTermsField from "@/components/PaymentTermsField";
 
 type Item = {
   name: string;
@@ -20,7 +22,8 @@ export default function EditInvoicePage() {
   const [formData, setFormData] = useState({
     customerId: "",
     dueDate: "",
-    status: "UNPAID"
+    status: "UNPAID",
+    paymentTerms: DEFAULT_INVOICE_PAYMENT_TERMS,
   });
   const [customerName, setCustomerName] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
@@ -37,7 +40,8 @@ export default function EditInvoicePage() {
             setFormData({
               customerId: data.customerId || "",
               dueDate: data.dueDate ? data.dueDate.split('T')[0] : "",
-              status: data.status || "UNPAID"
+              status: data.status || "UNPAID",
+              paymentTerms: data.paymentTerms ?? DEFAULT_INVOICE_PAYMENT_TERMS,
             });
             setCustomerName(data.customer?.name || "Unknown");
             setInvoiceNumber(data.number);
@@ -224,6 +228,12 @@ export default function EditInvoicePage() {
             </div>
           </div>
         </div>
+
+        {/* Payment Terms */}
+        <PaymentTermsField
+          value={formData.paymentTerms}
+          onChange={(paymentTerms) => setFormData({ ...formData, paymentTerms })}
+        />
 
         {/* Actions */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrintButton from "./PrintButton";
 import AddPaymentButton from "@/components/AddPaymentButton";
+import PaymentTermsSection from "./PaymentTermsSection";
+import { DEFAULT_INVOICE_PAYMENT_TERMS } from "@/lib/invoice-defaults";
 
 export default async function InvoiceDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -60,7 +62,21 @@ export default async function InvoiceDetailPage(props: { params: Promise<{ id: s
               {invoice.status}
           </span>
         </div>
-        <div style={{ display: 'flex', gap: '1rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <Link
+            href={`/dashboard/invoices/${invoice.id}/edit`}
+            style={{
+              backgroundColor: 'white',
+              color: '#374151',
+              border: '1px solid #d1d5db',
+              padding: '0.5rem 1rem',
+              borderRadius: '4px',
+              textDecoration: 'none',
+              fontWeight: '500',
+            }}
+          >
+            Edit Invoice
+          </Link>
           <AddPaymentButton invoiceId={invoice.id} balanceDue={balanceDue} />
           <PrintButton />
         </div>
@@ -170,26 +186,11 @@ export default async function InvoiceDetailPage(props: { params: Promise<{ id: s
         </div>
       </div>
 
-      {/* Print Payment Terms */}
-      <div
-        className="print-only-block"
-        style={{
-          marginTop: '0.625rem',
-          padding: '0.625rem 0.875rem',
-          backgroundColor: '#f9fafb',
-          border: '1px solid #e5e7eb',
-          borderRadius: '6px',
-          pageBreakInside: 'avoid',
-          breakInside: 'avoid',
-        }}
-      >
-        <p style={{ margin: '0 0 0.25rem 0', fontSize: '0.8125rem', fontWeight: '700', color: '#111827' }}>
-          Payment Terms
-        </p>
-        <p style={{ margin: 0, fontSize: '0.75rem', lineHeight: '1.45', color: '#4b5563' }}>
-          A 50% deposit is required to confirm the project and begin fabrication. The remaining balance is due within 21 days after project completion, unless otherwise agreed upon in writing.
-        </p>
-      </div>
+      {/* Payment Terms (Screen Editor + Print Layout) */}
+      <PaymentTermsSection
+        invoiceId={invoice.id}
+        initialPaymentTerms={invoice.paymentTerms ?? DEFAULT_INVOICE_PAYMENT_TERMS}
+      />
 
       {/* Print Footer (Thank-You Message) */}
       <div

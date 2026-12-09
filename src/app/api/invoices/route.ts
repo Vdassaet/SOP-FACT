@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { DEFAULT_INVOICE_PAYMENT_TERMS } from "@/lib/invoice-defaults";
 
 export async function POST(req: Request) {
   try {
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
         tax: data.tax,
         total: data.total,
         status: initialStatus,
+        paymentTerms: typeof data.paymentTerms === "string" ? data.paymentTerms : DEFAULT_INVOICE_PAYMENT_TERMS,
         items: {
           create: data.items.map((item: any) => ({
             name: item.name,

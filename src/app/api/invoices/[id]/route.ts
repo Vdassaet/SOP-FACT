@@ -39,6 +39,7 @@ export async function PUT(
         data: {
           dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
           status: data.status,
+          ...(typeof data.paymentTerms === "string" ? { paymentTerms: data.paymentTerms } : {}),
           subtotal: data.subtotal,
           tax: data.tax,
           total: data.total,
@@ -60,6 +61,38 @@ export async function PUT(
   } catch (error) {
     console.error("Error updating invoice:", error);
     return NextResponse.json({ error: "Failed to update invoice" }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  props: { params: Promise<{ id: string }> }
+) {
+  try {
+    const params = await props.params;
+    const data = await request.json();
+
+    if (typeof data.paymentTerms !== "string") {
+      return NextResponse.json(
+        { error: "paymentTerms must be a string" },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.invoice.update({
+      where: { id: params.id },
+      data: {
+        paymentTerms: data.paymentTerms,
+      },
+    });
+
+    return NextResponse.json({ success: true, invoice: updated });
+  } catch (error) {
+    console.error("Error updating invoice payment terms:", error);
+    return NextResponse.json(
+      { error: "Failed to update payment terms" },
+      { status: 500 }
+    );
   }
 }
 

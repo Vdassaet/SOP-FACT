@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { DEFAULT_INVOICE_PAYMENT_TERMS } from "@/lib/invoice-defaults";
+import PaymentTermsField from "@/components/PaymentTermsField";
 
 type Item = {
   name: string;
@@ -19,6 +21,7 @@ export default function NewInvoicePage() {
   const [formData, setFormData] = useState({
     customerId: "",
     dueDate: "",
+    paymentTerms: DEFAULT_INVOICE_PAYMENT_TERMS,
   });
   const [selectedEstimateId, setSelectedEstimateId] = useState("");
   const [selectedUnpaidInvoiceId, setSelectedUnpaidInvoiceId] = useState("");
@@ -352,6 +355,12 @@ export default function NewInvoicePage() {
             </div>
           </div>
         )}
+
+        {/* Payment Terms */}
+        <PaymentTermsField
+          value={formData.paymentTerms}
+          onChange={(paymentTerms) => setFormData({ ...formData, paymentTerms })}
+        />
 
         {/* Actions */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>

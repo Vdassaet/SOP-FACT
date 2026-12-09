@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { DEFAULT_INVOICE_PAYMENT_TERMS } from "@/lib/invoice-defaults";
 
 export async function POST(
   req: Request,
@@ -46,6 +47,7 @@ export async function POST(
           date: new Date(),
           dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Default 30 days due date
           status: "UNPAID",
+          paymentTerms: DEFAULT_INVOICE_PAYMENT_TERMS,
           subtotal: estimate.subtotal,
           tax: estimate.tax,
           discount: estimate.discount,
