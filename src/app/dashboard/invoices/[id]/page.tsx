@@ -5,6 +5,10 @@ import PrintButton from "./PrintButton";
 import AddPaymentButton from "@/components/AddPaymentButton";
 import PaymentTermsSection from "./PaymentTermsSection";
 import { DEFAULT_INVOICE_PAYMENT_TERMS } from "@/lib/invoice-defaults";
+import {
+  extractParentInvoiceNumber,
+  formatInvoiceItemName,
+} from "@/lib/pending-balance";
 
 export default async function InvoiceDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -30,6 +34,44 @@ export default async function InvoiceDetailPage(props: { params: Promise<{ id: s
 
   const amountPaid = invoice.payments.reduce((acc, payment) => acc + payment.amount, 0);
   const balanceDue = Math.max(0, invoice.total - amountPaid);
+
+  // Resolve original project total and prior deposit for pending-balance invoices
+  let resolvedProjectTotal: number | null = invoice.projectTotal ?? null;
+  let resolvedPriorDeposit: number | null = invoice.priorDeposit ?? null;
+
+  if (resolvedProjectTotal === null || resolvedPriorDeposit === null) {
+    const parentNumber = !invoice.parentInvoiceId
+      ? extractParentInvoiceNumber(invoice.items)
+      : null;
+
+    if (invoice.parentInvoiceId || parentNumber) {
+      const parentInvoice = await prisma.invoice.findUnique({
+        where: invoice.parentInvoiceId
+          ? { id: invoice.parentInvoiceId }
+          : { number: parentNumber! },
+        include: { payments: true },
+      });
+
+      if (parentInvoice) {
+        const parentPaid = parentInvoice.payments.reduce(
+          (acc, payment) => acc + payment.amount,
+          0
+        );
+        resolvedProjectTotal = resolvedProjectTotal ?? parentInvoice.total;
+        resolvedPriorDeposit = resolvedPriorDeposit ?? parentPaid;
+      }
+    }
+  }
+
+  const isPendingBalanceInvoice =
+    resolvedProjectTotal !== null && resolvedPriorDeposit !== null;
+  const priorDepositPaid = resolvedPriorDeposit ?? 0;
+  const pendingBalanceTotal = invoice.total;
+  const projectTotalCost = isPendingBalanceInvoice
+    ? Math.abs(resolvedProjectTotal! - priorDepositPaid - pendingBalanceTotal) < 0.01
+      ? resolvedProjectTotal!
+      : priorDepositPaid + pendingBalanceTotal
+    : invoice.total;
 
   return (
     <div className="print-block invoice-print-page" style={{ maxWidth: '1000px', margin: '0 auto' }}>
@@ -132,7 +174,7 @@ export default async function InvoiceDetailPage(props: { params: Promise<{ id: s
                 {invoice.items && invoice.items.map((it: any) => (
                   <tr key={it.id}>
                     <td style={{ padding: '0.75rem 0.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                      <strong>{it.name}</strong><br/>
+                      <strong>{formatInvoiceItemName(it.name)}</strong><br/>
                       <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>{it.description}</span>
                     </td>
                     <td style={{ textAlign: 'center', padding: '0.75rem 0.5rem', borderBottom: '1px solid #f3f4f6' }}>{it.quantity}</td>
@@ -158,29 +200,60 @@ export default async function InvoiceDetailPage(props: { params: Promise<{ id: s
           <div className="invoice-print-summary" style={{ backgroundColor: '#f9fafb', color: '#111827', padding: '1.5rem', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1.5rem', color: '#111827' }}>Financial Summary</h2>
 
-            <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-              <span style={{ color: '#4b5563' }}>Subtotal:</span>
-              <span style={{ fontWeight: '500' }}>{formatCurrency(invoice.subtotal)}</span>
-            </div>
-            <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-              <span style={{ color: '#4b5563' }}>Tax:</span>
-              <span style={{ fontWeight: '500' }}>{formatCurrency(invoice.tax)}</span>
-            </div>
-            
-            <div className="invoice-print-summary-total" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 'bold', color: '#111827', borderTop: '2px solid #e5e7eb', paddingTop: '1rem', marginBottom: '1rem' }}>
-              <span>Total:</span>
-              <span>{formatCurrency(invoice.total)}</span>
-            </div>
+            {isPendingBalanceInvoice ? (
+              <>
+                <div className="invoice-print-summary-total" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 'bold', color: '#111827', paddingBottom: '0.75rem', borderBottom: '2px solid #e5e7eb', marginBottom: '0.75rem' }}>
+                  <span>Total Project Cost:</span>
+                  <span>{formatCurrency(projectTotalCost)}</span>
+                </div>
 
-            <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-              <span style={{ color: '#4b5563' }}>Deposit / Paid:</span>
-              <span style={{ color: '#166534', fontWeight: '500' }}>-{formatCurrency(amountPaid)}</span>
-            </div>
+                <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <span style={{ color: '#4b5563' }}>Deposit Paid:</span>
+                  <span style={{ color: '#166534', fontWeight: '500' }}>-{formatCurrency(priorDepositPaid)}</span>
+                </div>
 
-            <div className="invoice-print-summary-balance" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 'bold', color: '#111827', borderTop: '2px solid #e5e7eb', paddingTop: '1rem' }}>
-              <span>Balance Due:</span>
-              <span>{formatCurrency(balanceDue)}</span>
-            </div>
+                <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb', fontWeight: '600', color: '#111827' }}>
+                  <span>Pending Balance:</span>
+                  <span>{formatCurrency(pendingBalanceTotal)}</span>
+                </div>
+
+                <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                  <span style={{ color: '#4b5563' }}>Final Payment / Paid:</span>
+                  <span style={{ color: '#166534', fontWeight: '500' }}>-{formatCurrency(amountPaid)}</span>
+                </div>
+
+                <div className="invoice-print-summary-balance" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 'bold', color: '#111827', borderTop: '2px solid #e5e7eb', paddingTop: '1rem' }}>
+                  <span>Balance Due:</span>
+                  <span>{formatCurrency(balanceDue)}</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <span style={{ color: '#4b5563' }}>Subtotal:</span>
+                  <span style={{ fontWeight: '500' }}>{formatCurrency(invoice.subtotal)}</span>
+                </div>
+                <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
+                  <span style={{ color: '#4b5563' }}>Tax:</span>
+                  <span style={{ fontWeight: '500' }}>{formatCurrency(invoice.tax)}</span>
+                </div>
+                
+                <div className="invoice-print-summary-total" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 'bold', color: '#111827', borderTop: '2px solid #e5e7eb', paddingTop: '1rem', marginBottom: '1rem' }}>
+                  <span>Total:</span>
+                  <span>{formatCurrency(invoice.total)}</span>
+                </div>
+
+                <div className="invoice-print-summary-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <span style={{ color: '#4b5563' }}>Deposit / Paid:</span>
+                  <span style={{ color: '#166534', fontWeight: '500' }}>-{formatCurrency(amountPaid)}</span>
+                </div>
+
+                <div className="invoice-print-summary-balance" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 'bold', color: '#111827', borderTop: '2px solid #e5e7eb', paddingTop: '1rem' }}>
+                  <span>Balance Due:</span>
+                  <span>{formatCurrency(balanceDue)}</span>
+                </div>
+              </>
+            )}
           </div>
 
         </div>

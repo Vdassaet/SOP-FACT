@@ -71,6 +71,7 @@ export default function NewInvoicePage() {
     const estId = e.target.value;
     setSelectedEstimateId(estId);
     if (estId) {
+      setSelectedUnpaidInvoiceId("");
       const est = estimates.find(e => e.id === estId);
       if (est && est.items && est.items.length > 0) {
         setItems(est.items.map((i: any) => ({
@@ -87,12 +88,14 @@ export default function NewInvoicePage() {
     const invId = e.target.value;
     setSelectedUnpaidInvoiceId(invId);
     if (invId) {
+      setSelectedEstimateId("");
+      setTaxRate(0);
       const inv = unpaidInvoices.find(i => i.id === invId);
       if (inv) {
         const paid = inv.payments?.reduce((acc: number, p: any) => acc + p.amount, 0) || 0;
         const balance = Math.max(0, inv.total - paid);
         setItems([{
-          name: `Saldo pendiente - Factura ${inv.number}`,
+          name: `Remaining Balance - Invoice ${inv.number}`,
           description: `Remaining balance for invoice ${inv.number}`,
           quantity: 1,
           unitPrice: balance
@@ -122,6 +125,16 @@ export default function NewInvoicePage() {
   const tax = subtotal * (taxRate / 100);
   const total = subtotal + tax;
 
+  const selectedUnpaidInvoice = unpaidInvoices.find((i) => i.id === selectedUnpaidInvoiceId) || null;
+  const priorDepositPaid = selectedUnpaidInvoice
+    ? (selectedUnpaidInvoice.payments?.reduce((acc: number, p: any) => acc + p.amount, 0) || 0)
+    : 0;
+  const selectedProjectTotal = selectedUnpaidInvoice
+    ? (Math.abs((selectedUnpaidInvoice.total - priorDepositPaid) - total) < 0.01
+        ? selectedUnpaidInvoice.total
+        : priorDepositPaid + total)
+    : total;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -133,6 +146,9 @@ export default function NewInvoicePage() {
         body: JSON.stringify({
           ...formData,
           estimateId: selectedEstimateId,
+          parentInvoiceId: selectedUnpaidInvoiceId || null,
+          projectTotal: selectedUnpaidInvoice ? selectedProjectTotal : null,
+          priorDeposit: selectedUnpaidInvoice ? priorDepositPaid : null,
           depositAmount,
           paymentMethod,
           items,
@@ -274,26 +290,51 @@ export default function NewInvoicePage() {
 
         {/* Totals */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2rem' }}>
-          <div style={{ width: '300px', backgroundColor: '#f9fafb', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-              <span style={{ color: '#4b5563' }}>Subtotal:</span>
-              <span style={{ fontWeight: '500' }}>${subtotal.toFixed(2)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem', alignItems: 'center' }}>
-              <span style={{ color: '#4b5563' }}>Tax Rate (%):</span>
-              <input type="number" step="any" value={taxRate} onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)} style={{ width: '80px', padding: '0.25rem', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px' }} />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-              <span style={{ color: '#4b5563' }}>Tax:</span>
-              <span style={{ fontWeight: '500' }}>${tax.toFixed(2)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #e5e7eb', paddingTop: '1rem', marginBottom: '1rem' }}>
-              <span style={{ fontWeight: 'bold', fontSize: '1.125rem' }}>Total:</span>
-              <span style={{ fontWeight: 'bold', fontSize: '1.125rem' }}>${total.toFixed(2)}</span>
-            </div>
+          <div style={{ width: '320px', backgroundColor: '#f9fafb', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+            {selectedUnpaidInvoice ? (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <span style={{ fontWeight: 'bold', color: '#111827' }}>Total Project Cost:</span>
+                  <span style={{ fontWeight: 'bold', color: '#111827' }}>${selectedProjectTotal.toFixed(2)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                  <span style={{ color: '#4b5563' }}>Deposit Paid:</span>
+                  <span style={{ color: '#166534', fontWeight: '500' }}>-${priorDepositPaid.toFixed(2)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem', alignItems: 'center' }}>
+                  <span style={{ color: '#4b5563' }}>Tax Rate (%):</span>
+                  <input type="number" step="any" value={taxRate} onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)} style={{ width: '80px', padding: '0.25rem', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #e5e7eb', paddingTop: '0.75rem', marginBottom: '1rem' }}>
+                  <span style={{ fontWeight: 'bold', fontSize: '1.125rem' }}>Pending Balance:</span>
+                  <span style={{ fontWeight: 'bold', fontSize: '1.125rem' }}>${total.toFixed(2)}</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <span style={{ color: '#4b5563' }}>Subtotal:</span>
+                  <span style={{ fontWeight: '500' }}>${subtotal.toFixed(2)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem', alignItems: 'center' }}>
+                  <span style={{ color: '#4b5563' }}>Tax Rate (%):</span>
+                  <input type="number" step="any" value={taxRate} onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)} style={{ width: '80px', padding: '0.25rem', textAlign: 'right', border: '1px solid #d1d5db', borderRadius: '4px' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
+                  <span style={{ color: '#4b5563' }}>Tax:</span>
+                  <span style={{ fontWeight: '500' }}>${tax.toFixed(2)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #e5e7eb', paddingTop: '1rem', marginBottom: '1rem' }}>
+                  <span style={{ fontWeight: 'bold', fontSize: '1.125rem' }}>Total:</span>
+                  <span style={{ fontWeight: 'bold', fontSize: '1.125rem' }}>${total.toFixed(2)}</span>
+                </div>
+              </>
+            )}
             
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', alignItems: 'center' }}>
-              <span style={{ color: '#4b5563', fontSize: '0.875rem' }}>Deposit / Paid:</span>
+              <span style={{ color: '#4b5563', fontSize: '0.875rem' }}>
+                {selectedUnpaidInvoice ? 'Final Payment / Paid:' : 'Deposit / Paid:'}
+              </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <button
                   type="button"
